@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { projectName } from '../../shared/projectNames.js';
+import { useI18n } from '../i18n/I18nProvider.js';
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
-function projectOptions(projects: string[]) {
+function projectOptions(projects: string[], allProjects: string) {
   const counts = new Map<string, number>();
   const options = projects.map(value => {
     const name = projectName(value);
@@ -15,13 +16,14 @@ function projectOptions(projects: string[]) {
   });
   options.sort((a, b) => byName.compare(a.name, b.name) || byName.compare(a.parent, b.parent) || a.value.localeCompare(b.value));
   return [
-    { value: '', name: 'All Projects', parent: '' },
+    { value: '', name: allProjects, parent: '' },
     ...options.map(option => counts.get(option.name.toLowerCase()) === 1 ? { ...option, parent: '' } : option),
   ];
 }
 
 export function ProjectSelect({ projects, value, onChange }: { projects: string[]; value: string; onChange: (value: string) => void }) {
-  const options = useMemo(() => projectOptions(projects), [projects]);
+  const { t } = useI18n();
+  const options = useMemo(() => projectOptions(projects, t('nav.allProjects')), [projects, t]);
   const selected = options.find(option => option.value === value) ?? { value, name: projectName(value), parent: '' };
   const [activeValue, setActiveValue] = useState<string | null>(null);
   const open = activeValue !== null;
@@ -104,7 +106,7 @@ export function ProjectSelect({ projects, value, onChange }: { projects: string[
 
   return (
     <div ref={rootRef} className="relative w-[220px] max-w-full">
-      <button type="button" role="combobox" aria-label="Project" aria-expanded={open} aria-controls={open ? listId : undefined}
+      <button type="button" role="combobox" aria-label={t('nav.project')} aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? listId + '-' + activeIndex : undefined} title={selected.value || selected.name}
         onClick={() => setActiveValue(open ? null : selected.value)} onKeyDown={handleKey}
         onBlur={() => setActiveValue(null)}
@@ -114,7 +116,7 @@ export function ProjectSelect({ projects, value, onChange }: { projects: string[
         <span aria-hidden="true" className="ml-auto mb-1 size-1.5 shrink-0 rotate-45 border-r-[1.5px] border-b-[1.5px]" />
       </button>
       {open && (
-        <ul ref={listRef} id={listId} role="listbox" aria-label="Project" onMouseDown={event => event.preventDefault()}
+        <ul ref={listRef} id={listId} role="listbox" aria-label={t('nav.project')} onMouseDown={event => event.preventDefault()}
           className="absolute z-50 w-max min-w-full max-w-[min(32rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg border border-stone-200 bg-white p-1 shadow-lg">
           {options.map((option, index) => (
             <li key={option.value} id={listId + '-' + index} role="option" aria-selected={option.value === selected.value}

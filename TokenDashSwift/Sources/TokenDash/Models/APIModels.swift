@@ -39,6 +39,8 @@ struct ModelBreakdown: Codable {
 struct DailyResponse: Codable {
     let daily: [DailyEntry]
     var sourceErrors: [SourceError]? = nil
+    /// Known history gaps (not read failures); never marks the source unavailable.
+    var coverageNotes: [String]? = nil
 }
 
 struct SourceError: Codable {
@@ -55,11 +57,13 @@ struct BlockEntry: Codable {
 struct BlocksResponse: Codable {
     let blocks: [BlockEntry]
     var sourceErrors: [SourceError]? = nil
+    var coverageNotes: [String]? = nil
 }
 
 struct ProjectsResponse: Codable {
     let projects: [String: [DailyEntry]]
     var sourceErrors: [SourceError]? = nil
+    var coverageNotes: [String]? = nil
 }
 
 
@@ -67,6 +71,15 @@ struct ProjectsResponse: Codable {
 
 struct AppSettingsResponse: Codable {
     let codex: CodexSettingsResponse
+    let billing: BillingSettings?
+}
+
+struct BillingSettings: Codable {
+    let exchangeRate: Double
+
+    enum CodingKeys: String, CodingKey {
+        case exchangeRate
+    }
 }
 
 struct CodexSettingsResponse: Codable {

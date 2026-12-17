@@ -1,13 +1,24 @@
 import SwiftUI
 import ServiceManagement
+import AppKit
 
+/// Pure AppKit entry point.
+///
+/// TokenDash is a menu-bar-only app (LSUIElement): every piece of UI is owned by
+/// `AppDelegate` (NSStatusItem + NSPanel hosting SwiftUI views), so there is
+/// nothing for a SwiftUI `Scene` to show. The previous `Settings { EmptyView() }`
+/// placeholder scene was not inert — macOS (Sonoma+) treats a Settings-only app
+/// as "the Settings window is the main window" and opened a blank untitled
+/// window on every launch and on every `open -a TokenDash` reopen. Going through
+/// `NSApplication` directly means no scene graph, hence no stray window.
 @main
-struct TokenDashApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
+enum TokenDashMain {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) {
+            app.run()
         }
     }
 }
@@ -32,10 +43,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var daemonHealthTimer: Timer?
     private var outsideClickMonitor: Any?
     private var mainContentHeight: CGFloat = 620
+    private var languageObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Hide from Dock — menu bar only
         NSApp.setActivationPolicy(.accessory)
+        installMainMenu()
 
         // ── Status Item ──
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -45,7 +58,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = initialBadge
         statusItem.button?.imagePosition = .imageOnly
         statusItem.button?.title = ""
-        statusItem.button?.toolTip = "TokenDash - loading usage data"
+        statusItem.button?.toolTip = L10n.t(.loadingUsageTooltip)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -102,6 +115,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(powerStateChanged),
             name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
 
+        // AppKit builds the main menu once; re-install it when the UI language
+        // changes so the Edit menu titles follow.
+        languageObserver = NotificationCenter.default.addObserver(
+            forName: SettingsStore.languageDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.installMainMenu()
+        }
         // Let AppKit finish installing the status item and panel before any
         // startup service work begins, so the very first click is responsive.
         DispatchQueue.main.async {
@@ -190,11 +210,49 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let languageObserver {
+            NotificationCenter.default.removeObserver(languageObserver)
+        }
         stopOutsideClickMonitor()
         badgePollTimer?.invalidate()
         daemonHealthTimer?.invalidate()
         badgeUpdater?.stop()
         daemonManager?.stopDaemon()
+    }
+
+    /// Re-launching an already running app (`open -a TokenDash`, Finder
+    /// double-click) must not surface any window — the menu bar icon is the
+    /// only entry point. Returning false stops AppKit from re-showing windows.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        false
+    }
+
+    /// Minimal main menu. Without the SwiftUI App lifecycle there is no default
+    /// menu, and the text fields (API key sheet, settings card) depend on these
+    /// key equivalents for cut/copy/paste/select-all. Deliberately no
+    /// "Settings…" item: settings live inside the popover. Re-runnable: called
+    /// again whenever the UI language changes.
+    func installMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: L10n.t(.quitTokenDash),
+                        action: #selector(NSApplication.terminate(_:)),
+                        keyEquivalent: "q")
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: L10n.t(.editMenu))
+        editMenu.addItem(withTitle: L10n.t(.cut), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L10n.t(.copyAction), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L10n.t(.paste), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L10n.t(.selectAll), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
 
     // MARK: - Panel toggle

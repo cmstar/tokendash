@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import * as zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as rollout from '../../server/codexRollout.js';
+import { updateCodexCustomDataPaths } from '../../server/appSettings.js';
 import { buildCodexResponsesFromSessions, deduplicateParsedSessions, getTimingResponse, parseAllSessions, parseCodexSession, scanCodexSessions } from '../../server/codexParser.js';
 import { getSessionAnalytics, getSessionDetail, invalidateSessionAnalyticsSource } from '../../server/sessionAnalyticsParser.js';
 import { clearUsageFileIndexMemory } from '../../server/usageFileIndex.js';
@@ -57,6 +58,23 @@ afterEach(() => {
 });
 
 describe('compressed Codex rollouts', () => {
+  it('finds compressed history alongside plain rollouts in managed roots and respects the archive setting', () => {
+    const managed = join(root, 'sessions');
+    const live = join(managed, 'alpha', 'sessions');
+    const archived = join(managed, 'beta', 'archived_sessions');
+    mkdirSync(live, { recursive: true });
+    mkdirSync(archived, { recursive: true });
+    const current = join(live, 'current.jsonl');
+    const old = join(archived, 'old.jsonl.zst');
+    writeFileSync(current, text([meta('current')]));
+    writeFileSync(old, zstdFrame(text([meta('old')])));
+    writeFileSync(join(managed, 'unrelated.jsonl.zst'), zstdFrame(text([user('other log')])));
+
+    expect(scanCodexSessions()).toEqual([current, old]);
+    updateCodexCustomDataPaths([], false);
+    expect(scanCodexSessions()).toEqual([current]);
+  });
+
   const unicodeFrame = Buffer.from('KLUv/WDeAx0CAKQDeyJ0eXBlIjoiZXZlbnRfbXNnIiwicGF5bG9hZCI6eyJtZXNzYWdlIjoiQ29kZXgg5Y6G5Y+yIn19CgEAFsr/AgU=', 'base64');
   function readFrames(bytes: Buffer, useNative: boolean) {
     const path = join(root, 'test.jsonl.zst');

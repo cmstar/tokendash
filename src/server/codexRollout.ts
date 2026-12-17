@@ -105,6 +105,29 @@ function* zstdChunks(chunks: Iterator<Buffer>, size: number, useNative: boolean)
   }
 }
 
+/** Probe only the beginning of a candidate file when discovering managed Codex roots. */
+export function readCodexRolloutHead(path: string, limit: number): string {
+  const fd = openSync(path, 'r');
+  try {
+    const buffer = Buffer.allocUnsafe(limit);
+    if (!path.endsWith('.zst')) {
+      return buffer.toString('utf8', 0, readSync(fd, buffer, 0, limit, 0));
+    }
+    // Bound compressed input too, even for files with many empty or skippable frames.
+    const size = Math.min(fstatSync(fd).size, 2 * CHUNK_SIZE);
+    let length = 0;
+    for (const chunk of zstdChunks(fileChunks(fd, size), size, true)) {
+      const part = chunk.subarray(0, limit - length);
+      buffer.set(part, length);
+      length += part.length;
+      if (length === limit || part.includes(10)) break;
+    }
+    return buffer.toString('utf8', 0, length);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function parseCodexRecord(line: string): CodexRecord | undefined {
   try {
     const row = JSON.parse(line);

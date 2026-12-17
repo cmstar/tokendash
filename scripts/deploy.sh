@@ -13,6 +13,7 @@ fi
 VERSION=$(node -p "require('./package.json').version")
 TAG="v$VERSION"
 COMMIT=$(git rev-parse HEAD)
+OS=$(uname -s)
 ARCH=$(uname -m)
 REPO="${GITHUB_REPO:-zhangferry/tokendash}"
 GIT_REMOTE="${GIT_REMOTE:-origin}"
@@ -22,10 +23,10 @@ APPCAST="release/appcast.xml"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
-for executable in npm gh git node hdiutil codesign; do
+[ "$OS" = "Darwin" ] && [ "$ARCH" = "arm64" ] || fail "The macOS release build requires an Apple Silicon Mac"
+for executable in npm gh git node swift hdiutil codesign; do
     command -v "$executable" >/dev/null || fail "$executable is required"
 done
-[ "$ARCH" = "arm64" ] || fail "The macOS release build currently requires an Apple Silicon host"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Expected a stable package version"
 [ "$(node -p "require('./package-lock.json').version")" = "$VERSION" ] || fail "Package/lock version mismatch"
 [ -z "$(git status --porcelain)" ] || fail "Release checks require a clean committed candidate"
@@ -78,8 +79,20 @@ NODE
 gh run watch "$CI_RUN_ID" --repo "$REPO" --interval 30 --compact --exit-status
 for platform in linux windows; do
     rm -rf "release/ci-$platform"
-    gh run download "$CI_RUN_ID" --repo "$REPO" --name "tokendash-$platform" --dir "release/ci-$platform"
+    # Large artifacts (the Linux bundle is ~100 MB) intermittently drop mid-stream through
+    # proxies; retry with backoff instead of failing the whole release on one EOF.
+    attempt=1
+    until GH_HTTP_TIMEOUT=600 gh run download "$CI_RUN_ID" --repo "$REPO" --name "tokendash-$platform" --dir "release/ci-$platform"; do
+        [ "$attempt" -lt 6 ] || fail "Downloading tokendash-$platform failed after $attempt attempts"
+        echo "   tokendash-$platform download failed (attempt $attempt); retrying in $((attempt * 10))s..." >&2
+        rm -rf "release/ci-$platform"
+        sleep $((attempt * 10))
+        attempt=$((attempt + 1))
+    done
 done
+
+step "Running local macOS Swift tests"
+(cd TokenDashSwift && swift test)
 
 step "Verifying and building the local macOS release"
 npm test

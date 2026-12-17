@@ -1,5 +1,19 @@
 # Changelog
 
+### v1.13.0
+- **Quieter dashboard** — the cost-estimation and data-source footnotes are gone from the page; "some sources could not be read" and refresh-failure warnings are now dismissible notices that stay closed until the warning text changes.
+- **OpenCode schema tolerance** — a database caught before its `session_v2` migration no longer fails analytics with "no such table: session_v2".
+- **Simplified Chinese** — the macOS menu bar app, the web dashboard and the Ubuntu/Windows desktop build now offer English and 简体中文. The menu bar app picks up the macOS language by default and can be switched under Settings → Language (applies immediately, including the main menu, notifications and tooltips); the dashboard follows the browser or the desktop app's choice and remembers an explicit selection. Dates, weekday names and reset countdowns are localized; charts and agent/model names stay as they are.
+- **Costs follow the language** — with Chinese selected, costs are shown in CNY (¥) using the exchange rate under Settings, with USD still one click away; English keeps USD.
+- **Compact Coding Plan quotas (macOS)** — the menu bar popover now shows every provider as one row with shared 5h / Weekly columns instead of a card per provider: percentages, thin usage bars and per-provider reset countdowns line up so the tightest window is visible at a glance; providers with several model families get an indented row each, and a provider that is not reporting shows its reason inline.
+### v1.12.1
+- **No blank Settings window on launch (macOS)** — the desktop app no longer opens an empty 900×450 "Settings" window every time it starts or is re-opened. The menu bar app now uses a pure AppKit lifecycle instead of a placeholder SwiftUI Settings scene; text field shortcuts (cut/copy/paste/select all) and ⌘Q keep working through a minimal main menu.
+### v1.12.0
+- **Antigravity token statistics** — read Antigravity SQLite databases and JSONL transcripts (Gemini CLI, IDE, CLI and T3 Code per-account histories) for token, model, project and time statistics, with deduplication across migration copies, retries, thinking tokens and cache reads; include the source in All Agents and the desktop menu bar.
+- **Antigravity Coding Plan quotas** — show Gemini and Claude/GPT 5-hour and weekly windows (5h first) in the menu bar and the popover from the signed-in CLI's read-only usage command.
+- **Every model priced** — unlisted models are estimated at the public `gpt-6.1-sol` rate and costs are always shown as an amount instead of a "Partial estimate" label; the dashboard and desktop views no longer replace figures with explanatory copy.
+- **Refreshed list prices (November 2026)** — GPT-6/6.1/6.2 families with 272K long-context tiers, Claude Opus/Sonnet/Haiku 5.5, Gemini 4 Hydrogen/Neon/Carbon/Argon, GLM-5.4 and GLM-5.3-FlashX; reasoning-effort suffixes such as `-high` resolve to the base model price.
+- **Coverage gaps are not failures** — known history gaps (legacy `.pb` conversations, unmetered generations) are reported as `coverageNotes` instead of marking Antigravity unavailable in the desktop banner.
 ### v1.11.2
 - **Bare model id pricing fix** — custom provider route pools write bare model ids like `gpt6.1-sol`, `gpt5.6-sol`, `deepseek-flash`, `ark-deepseek-v4.1-flash-1017` and `gpt-6.1-sol-codex` into session logs; pricing lookup now tries ordered candidate keys (hyphen insertion, channel-suffix and variant-number/vendor-prefix stripping, and an explicit alias table), so these ids resolve to their real price entries across every agent source.
 - **Provider-independent aliases** — the `deepseek-flash` → `deepseek-v4.1-flash` alias now applies to any provider instead of only official DeepSeek routes, matching the model-name-based pricing semantics.

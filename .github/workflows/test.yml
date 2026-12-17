@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         node: ['20.10.0', '24']
     steps:
       - uses: actions/checkout@v4
@@ -76,22 +76,6 @@ jobs:
 
       - name: Verify Codex timing, compressed history, and persistent caches
         run: npx vitest run src/__tests__/server/codexTiming.test.ts src/__tests__/server/timingRoute.test.ts src/__tests__/server/codexCompressedHistory.test.ts src/__tests__/server/codexParser.test.ts src/__tests__/server/codexArchiveSettings.test.ts src/__tests__/server/usageFileIndex.test.ts
-
-  macos:
-    name: macOS (Swift)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Swift tests
-        working-directory: TokenDashSwift
-        run: swift test
-
-      - name: Release build
-        working-directory: TokenDashSwift
-        run: swift build -c release
 
   e2e-tests:
     name: E2E Tests

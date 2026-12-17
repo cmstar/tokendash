@@ -59,6 +59,7 @@ export interface AppInfo {
 function buildSettingsResponse() {
   return validateAppSettings({
     billing: { exchangeRate: readAppSettings().billing?.exchangeRate ?? 6 },
+    language: readAppSettings().language ?? 'system',
     codex: {
       officialDataPaths: getOfficialCodexDataPaths(),
       environmentDataPaths: getEnvironmentCodexDataPaths(),
@@ -115,6 +116,7 @@ function getAgents(_req: Request, res: Response): void {
     if (agents.opencode) available.push('opencode');
     if (agents.pi) available.push('pi');
     if (agents.deepseek) available.push('deepseek');
+    if (agents.antigravity) available.push('antigravity');
     res.json({ available, default: available[0] || null });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -145,6 +147,19 @@ export function registerApiRoutes(router: Router, appInfo: AppInfo): void {
       res.json(buildSettingsResponse());
     } catch (failure) {
       res.status(500).json({ error: failure instanceof Error ? failure.message : 'Failed to save the exchange rate.' });
+    }
+  });
+  router.put('/settings/language', (req, res) => {
+    const language = req.body?.language;
+    if (language !== 'system' && language !== 'en' && language !== 'zh-CN') {
+      res.status(400).json({ error: 'Language must be one of: system, en, zh-CN.' });
+      return;
+    }
+    try {
+      writeAppSettings({ ...readAppSettings(), language });
+      res.json(buildSettingsResponse());
+    } catch (failure) {
+      res.status(500).json({ error: failure instanceof Error ? failure.message : 'Failed to save the language.' });
     }
   });
   router.get('/app-info', getAppInfo(appInfo));
